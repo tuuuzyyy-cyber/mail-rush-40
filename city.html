@@ -1,0 +1,172 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>第2面 ｜ 夕暮れ配達線</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}body{margin:0;background:#151427;color:white;font:700 16px system-ui;overflow:hidden}canvas,#ui,main{position:fixed;inset:0;width:100%;height:100%}
+#ui{pointer-events:none}button,a{font:inherit;color:white;cursor:pointer;pointer-events:auto;border:none;text-decoration:none}button{background:#19182ed9;border:2px solid #fff8;border-radius:50%;position:absolute;right:max(5vw,env(safe-area-inset-right));bottom:11%;height:clamp(70px,22vh,115px);aspect-ratio:1;background:#ee452ccc;box-shadow:0 0 0 5px #21082044}button:active{filter:brightness(1.5)}#dash,#special{height:clamp(52px,15vh,78px);font-size:14px;background:#162239dd}#dash{right:calc(max(5vw,env(safe-area-inset-right)) + clamp(70px,22vh,115px) + 14px)}#special{bottom:calc(11% + clamp(70px,22vh,115px) + 16px)}#pause2{height:38px;top:10px;background:#201935cc;right:max(3vw,env(safe-area-inset-right))}
+main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding-left:max(7vw,env(safe-area-inset-left));background:linear-gradient(90deg,#110f23fa,#130e26aa 40%,transparent 86%);text-shadow:0 2px 4px #120e28}
+small{letter-spacing:.2em;color:#ffca75}h1{margin:1vh 0;font-size:min(11vh,7vw);font-style:italic;letter-spacing:-.06em}p{margin:1vh 0 4vh;font-size:clamp(14px,3.6vh,20px);line-height:1.65}
+#go{position:static;background:#fbd267;color:#21182c;border:0;border-radius:5px;aspect-ratio:auto;height:auto;padding:12px 32px;margin-right:22px}
+#turn{display:none}@media(orientation:portrait){#turn{display:grid;position:fixed;inset:0;place-content:center;background:#131223}}[hidden]{display:none!important}
+</style>
+<canvas></canvas><div id=ui hidden><button id=pause2>Ⅱ</button><div id=mobile><button id=shoot>投げる</button><button id=dash>回避</button><button id=special>必殺</button></div></div>
+<main><small>02　/　MAIL RUSH　＋　市街地</small><h1>夕暮れ配達線</h1><p></p><div><button id=go>配達開始　▶</button><a href="./">仕分けに戻る</a></div></main><div id=turn>スマホを横にしてください</div>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),ui=$('#ui'),go=$('#go'),touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+$('#mobile').hidden=!touch
+let sensitivity=1
+try{sensitivity=Number(localStorage.getItem('mail.aim'))||1}catch{}
+const params=new URLSearchParams(location.search),num=k=>Math.max(0,Math.min(150,Math.floor(+params.get(k)||0))),practice=!params.has('hits'),supply=practice?32:Math.max(12,num('hits')),bonus=practice?5:Math.min(20,num('best')),extra=practice?0:Math.min(4,Math.floor(num('miss')/3))
+let w,h,F,horizon,sky,mode='intro',x,z,yaw,pitch,hp,ammo,fast,kills,power,inv,evade,cool,clock,flash,hit,notes,ttl,post,foes,letters,damage,keys,joy,look,mx,my,firing,ac,last=0
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+function size(){w=innerWidth;h=innerHeight;F=Math.min(w*.69,h*1.18);let d=Math.min(1.6,devicePixelRatio);c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0);sky=g.createLinearGradient(0,-.8*h,0,0);['#211e49','#814872','#ec7865','#ffc171'].forEach((v,i)=>sky.addColorStop(i/3,v));if(w<h&&mode==='play')pauseGame()}
+onresize=size;size()
+function reset(){
+x=z=yaw=pitch=kills=power=inv=evade=cool=clock=flash=hit=ttl=post=damage=0;hp=100;ammo=supply;fast=bonus;letters=[];foes=[]
+function enemy(a,b,type){let life=[2,1,5,22][type];foes.push({x:a,z:b,type,life,max:life,k:[1,.87,1.35,1.82][type],hurt:0,wait:0,phase:b})}
+;[[1.8,10,0],[-2,17,1],[2,25,0],[-1,29,2],[-2,37,1],[2,41,1],[0,47,0],[-2,53,2],[2,60,0],[0,65,1],[-2,72,1],[1,79,2],[0,91,3]].forEach(v=>enemy(...v))
+for(let i=0;i<extra;i++)enemy(i%2?3:-3,22+16*i,0)
+}
+reset()
+const help=touch?'左のスティックで移動、右をスワイプで照準<br>投げる長押しで連射。赤いポストで補給':'WASDで移動、マウスで照準、左長押しで連射<br>Shiftで回避、Eで必殺。赤いポストで補給'
+$('p').innerHTML=(practice?'練習配達':'仕分け完了')+'　普通 '+supply+' 通 ＋ 速達 '+bonus+' 通<br>'+help+'<br>局長ゾンビを倒し、90m先の郵便局へ'
+function tone(f,to,d=.14){if(!ac)return;let a=ac.createGain(),o=ac.createOscillator();o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(to,ac.currentTime+d);a.gain.value=.19;a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(a);a.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function note(s){notes=s;ttl=1.45}
+function clearInput(){keys={};joy=look=null;mx=my=0;firing=false}
+clearInput()
+go.onclick=()=>{if(mode==='over')reset();try{ac??=new AudioContext();ac.resume()}catch{}mode='play';clearInput();menu.hidden=true;ui.hidden=false;last=performance.now();if(!touch)try{c.requestPointerLock()?.catch(()=>{})}catch{}}
+function end(title,sub,p=false){mode=p?'pause':'over';menu.hidden=false;ui.hidden=true;clearInput();document.exitPointerLock?.();$('h1').textContent=title;$('p').innerHTML=sub+'<br>撃退 '+kills+' 体　走行 '+Math.floor(z)+' m　残り '+(ammo+fast)+' 通';go.textContent=p?'再開　▶':'再挑戦　▶'}
+function pauseGame(){if(mode==='play')end('休憩中',help,true)}
+$('#pause2').onclick=onblur=pauseGame
+document.onvisibilitychange=()=>{if(document.hidden)pauseGame()}
+document.onpointerlockchange=()=>{if(!document.pointerLockElement)pauseGame()}
+function evadeNow(){if(mode==='play'&&evade<=0){inv=.85;evade=3;tone(120,620);note('回避中')}}
+function burst(){if(mode!=='play')return;if(power<5)return note('あと '+(5-power)+' 体で必殺')
+power=0;note('年賀状一斉発送！');tone(1100,65,.65)
+for(let i=-8;i<=8;i++)letters.push({t:0,dx:i*.08,dy:Math.sin(i)*.14})
+for(let e of foes)if(e.life>0&&e.z-z<21)strike(e,10)}
+$('#dash').onpointerdown=evadeNow;$('#special').onpointerdown=burst
+function trigger(e){e.currentTarget.setPointerCapture(e.pointerId);firing=true;shoot()}
+$('#shoot').onpointerdown=trigger;$('#shoot').onlostpointercapture=()=>firing=false
+onkeydown=e=>{if(mode!=='play')return;keys[e.code]=1;if(e.repeat)return;if(e.key==='Shift')evadeNow();if(e.code==='KeyE')burst();if(e.code==='KeyP')pauseGame()}
+onkeyup=e=>delete keys[e.code]
+function stick(e){let a=e.clientX-joy.x,b=e.clientY-joy.y,r=Math.max(Math.hypot(a,b),h*.115);mx=a/r;my=-b/r}
+c.onpointerdown=e=>{if(mode!=='play')return;if(e.pointerType==='mouse')return trigger(e)
+c.setPointerCapture(e.pointerId)
+if(e.clientX<w*.39&&!joy)joy={id:e.pointerId,x:e.clientX,y:e.clientY}
+else look={id:e.pointerId,x:e.clientX,y:e.clientY}}
+c.onpointermove=e=>{if(mode!=='play')return
+if(e.pointerId===joy?.id)return stick(e)
+let a=e.movementX,b=e.movementY
+if(e.pointerType!=='mouse'){if(e.pointerId!==look?.id)return;a=e.clientX-look.x;b=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY}
+yaw=clamp(yaw+a*sensitivity/F,-.85,.85);pitch=clamp(pitch+b*sensitivity/F,-.6,.6)}
+c.onlostpointercapture=e=>{if(e.pointerId===joy?.id){joy=null;mx=my=0}else if(e.pointerId===look?.id)look=null;else firing=false}
+function strike(e,v){e.life-=v;e.hurt=.13;hit=.14;if(e.life<=0){kills++;power=Math.min(5,power+1);tone(420,75);if(e.type===3)note('局長撃退！ 郵便局へ進め')}else tone(240,95)}
+function shoot(){if(cool>0||mode!=='play')return
+if(!ammo&&!fast){cool=.45;note('予備の手紙を準備中');return}
+let express=fast>0;if(express)fast--;else ammo--
+cool=express?.17:.26;flash=.21;tone(850,220,.08);letters.push({t:0,dx:0,dy:0})
+for(let e of [...foes].sort((a,b)=>a.z-b.z)){
+let d=e.z-z;if(e.life<=0||d>29)continue
+let y=(1.48-pitch*d)/e.k
+if(Math.abs(e.x-x-yaw*d)<.46*e.k+d*.023&&y>-.08&&y<2.06){strike(e,(express?2:1)*(y>1.36?2:1));if(!express)break}}
+}
+let reload=0
+function step(dt){
+clock+=dt;cool-=dt;inv-=dt;evade-=dt;flash-=dt;damage-=dt;hit-=dt;ttl-=dt
+if(!ammo&&!fast){reload+=dt;if(reload>2){ammo=6;note('予備 ＋6通');reload=0}}else reload=0
+if(firing||keys.Space)shoot()
+let a=mx+(keys.KeyD||0)-(keys.KeyA||0),b=my+(keys.KeyW||0)-(keys.KeyS||0)
+x=clamp(x+a*dt*4.5,-3.45,3.45)
+let wall=Math.min(90,...foes.filter(e=>e.life>0).map(e=>e.z-1.85))
+z=clamp(z+b*dt*5,0,wall)
+if(post<3&&z>=18+post*26){post++;ammo+=12;hp=Math.min(100,hp+20);note('ポスト補給　＋12通　HP＋20');tone(480,980)}
+for(let e of foes){
+e.hurt-=dt;e.wait-=dt
+if(e.life<=0||e.z-z>19)continue
+let v=[1.28,3,1,1.5][e.type]*dt
+e.z=Math.max(z+1.85,e.z-v);e.x+=clamp(x-e.x,-v*.65,v*.65)
+if(e.z-z<2.15&&Math.abs(x-e.x)<1.1&&e.wait<=0&&inv<=0){hp=Math.max(0,hp-[10,8,16,20][e.type]);damage=.28;inv=.55;e.wait=1.4;tone(110,35,.28)}
+}
+letters=letters.filter(l=>(l.t+=dt)<.22)
+if(!hp)end('配達失敗','次は頭を狙ってダメージ2倍')
+else if(z>=90){tone(300,1100,.6);end('配達完了！','全員撃退。今日は定時で帰れる！　'+Math.floor(clock)+'秒')}
+}
+function box(a,b,r,s,color){g.fillStyle=color;g.fillRect(a,b,r,s)}
+function circle(a,b,r,color){g.fillStyle=color;g.beginPath();g.arc(a,b,r,0,7);g.fill()}
+function text(s,a,b,n,color='#fff'){g.fillStyle=color;g.font='900 '+n+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(s,a,b)}
+function quad(A,B,C,D,color){g.fillStyle=color;g.beginPath();for(let p of [A,B,C,D])g.lineTo(...p);g.fill()}
+const ink='#201c35',gold='#ffcf74',mint='#8bf3c3'
+function P(a,b,d){let k=F/Math.max(.1,d-z);return [w/2+F*((a-x)/Math.max(.1,d-z)-yaw),horizon+(1.48-b)*k]}
+function sprite(a,d,scale,fn){if(d-z<.55)return;let [i,j]=P(a,0,d),k=F/(d-z)*scale;if(i<-5*k||i>w+5*k)return;g.save();g.translate(i,j);g.scale(k,k);fn();g.restore()}
+function street(i){
+let d=i*6+1
+for(let s of [-1,1]){
+let a=s*(7+i%3*.35),height=5+(i*7+s+2)%6*1.45,wall=['#433452','#573b53','#30304a'][i%3]
+function side(y,Y,l,r,col){quad(P(a,y,d+l),P(a,Y,d+l),P(a,Y,d+r),P(a,y,d+r),col)}
+side(0,height,0,5.92,wall)
+quad(P(a,0,d),P(a,height,d),P(a+s*10,height,d),P(a+s*10,0,d),s>0?'#28233c':'#855061')
+side(2.45,2.7,0,5.95,i%2?gold:'#e95143')
+for(let j=0;j<3;j++){
+side(.2,2.3,.2+j*1.9,1.93+j*1.9,'#151831')
+for(let k=3;k<height-1;k+=2)side(k,k+1,.35+j*1.9,1.72+j*1.9,(i+j+k)%4?'#201e37':'#f9b66e')}
+sprite(a,d,1,()=>{box(-.38,-5,.76,2.4,i%2?'#b63844':'#244c68');[...(i%2?'居酒屋':'書　店')].forEach((v,j)=>text(v,0,-4.55+j*.74,.59))})
+if(i%2===0)sprite(5.9*s,d,1,()=>{box(-.07,-6,.14,6,ink);box(-.8,-5.6,1.6,.09,ink);box(s<0?0:-1.6,-4.1,1.6,.09,ink);box(s<0?1:-1.6,-4,.6,.12,gold)
+if(i%4===0){box(-.2,-3.7,.4,1.1,'#121223');circle(0,-3.46,.14,'#ff4237')}})
+if((i+s)%4===0)sprite(5*s,d+2,1,()=>{box(-1,-.93,2,.89,ink);box(-.86,-1.45,1.72,.76,'#55617a');box(-.75,-1.35,1.5,.47,'#191d35');box(-1,-.83,2,.58,'#434760');for(let r of [-.9,.53])box(r,-.7,.37,.18,'#ff513a')})
+}}
+function zombie(e){
+sprite(e.x,e.z,e.k,()=>{
+let t=clock*(e.type===1?12:5)+e.phase,b=Math.sin(t)*.13,skin=e.hurt>0?'white':'#8cbfa1',coat=['#486b83','#b83849','#b3773c','#262237'][e.type]
+g.scale(.01,.01);g.beginPath();g.ellipse(0,0,55,9,0,0,7);g.fillStyle='#170f2566';g.fill()
+for(let s of [-1,1]){g.save();g.translate(s*14,-66);g.rotate(s*b);box(-10,0,21,60,ink);box(-11,51,26,13,'#120f24');g.restore()}
+g.translate(0,Math.abs(b)*29);g.rotate(b*.45)
+box(-30,-139,60,80,ink);box(-27,-136,54,68,coat);box(-7,-136,14,38,'#d4c6a0');box(-3,-131,7,42,'#bf3337')
+for(let s of [-1,1]){g.save();g.translate(s*28,-129);g.rotate(s*(.42+b));box(-10,-9,20,49,coat);box(-10,25,20,24,skin);for(let k=-1;k<=1;k++)box(k*7-3,43,5,11,skin);g.restore()}
+g.translate(3,-162);g.rotate(-.1+b)
+box(-29,-31,58,60,ink);box(-26,-26,52,53,skin);box(-26,9,52,18,'#578077');box(-29,-31,58,12,ink);box(-25,-20,9,14,ink)
+for(let i of [-13,13]){circle(i,-3,10,ink);circle(i,-3,5,'#ffda62')}
+box(-14,10,30,11,ink);box(-8,10,6,5,'#fff');box(5,16,5,5,'#fff')
+if(e.type===3){box(-34,-45,68,23,ink);box(-29,-26,65,5,gold);text('〒',0,-34,16,gold)}
+box(-29,-57,58,4,ink);box(-29,-57,58*e.life/e.max,5,'#ff654c')
+})}
+function draw(){
+horizon=h*.5-F*pitch
+g.save();g.translate(0,horizon);box(0,-h*2,w,h*3,sky)
+let sun=w*.56-yaw*F
+circle(sun,-h*.16,h*.155,'#ffc68155');circle(sun,-h*.16,h*.106,'#ffe8a4')
+for(let i=-25;i<55;i++)box(i*54-yaw*F,-(i*i%41)-12,55,64,'#92516b')
+box(0,0,w,h*2,'#56445a');g.restore()
+function road(a,b,l,r,k){quad(P(a,0,l),P(b,0,l),P(b,0,r),P(a,0,r),k)}
+road(-5,5,z+.1,150,'#343249')
+for(let i=0;i<25;i++){let d=i*4;if(d+2>z){road(-.055,.055,d,d+2,'#d6a889');if(i%5===3)for(let j=-4;j<5;j++)road(j-.32,j+.32,d,d+2,'#838091')}}
+for(let s of [-1,1])road(4.25*s,4.36*s,z+.1,150,'#b3908a')
+sprite(0,97,1,()=>{box(-7,-5,14,5,ink);box(-7,-5,14,1.4,'#d33b39');text('〒　夕 凪 郵 便 局',0,-4.32,.96);box(-2,-3,4,3,'#ffb377');box(-.06,-3,.12,3,ink)})
+for(let i=15;i>=0;i--)if(i*6+7>z)street(i)
+for(let i=2;i>=post;i--)sprite(-4.25,20+i*26,1,()=>{box(-.1,-1,.2,1,ink);box(-.48,-1.6,.96,1.22,'#e6352e');box(-.34,-1.4,.68,.12,ink);text('〒',0,-.94,.5);text('+',0,-2,.65,mint)})
+for(let e of [...foes].sort((a,b)=>b.z-a.z))if(e.life>0&&e.z-z<38)zombie(e)
+if(mode!=='play')return
+for(let l of letters){let v=l.t/.22;envelope(w*(.62-.12*v)+l.dx*F*v,h*(.93-.43*v)+l.dy*F*v,h*(.35-.32*v),v*6)}
+if(flash<=0){box(w*.6,h*.905,h*.2,h*.1,'#6089aa');envelope(w*.59,h*.94+Math.sin(clock*3)*3,h*.41,-.17);circle(w*.59+h*.078,h*.956,h*.044,'#f0aa82')}
+if(damage>0)box(0,0,w,h,'#f3202544')
+let mid=w/2,cy=h/2
+for(let s of [-1,1]){box(mid+s*10-4,cy-1,8,2,hit>0?gold:'white');box(mid-1,cy+s*10-4,2,8,'white')}
+circle(mid,cy,2,hit>0?'red':mint)
+let near=foes.find(e=>e.life>0)
+if(near){let [a,b]=P(near.x,1.4*near.k,near.z)
+if(a<35||a>w-35||b<60||b>h-30){g.save();g.translate(clamp(a,36,w-36),clamp(b,70,h-30));g.rotate(Math.atan2(b-cy,a-mid));text('➤',0,0,28,gold);g.restore()}}
+box(0,0,w,54,'#110f23db')
+let n=Math.min(19,w/39)
+text('HP '+hp,w*.14,19,n,hp>30?mint:'#ff674a');box(w*.07,36,w*.14,5,'#633646');box(w*.07,36,w*.14*hp/100,5,mint)
+text('〒  '+Math.floor(z)+' / 90 m',w*.38,19,n);box(w*.28,36,w*.2,5,'#514b62');box(w*.28,36,w*.2*z/90,5,gold)
+text('普通 '+ammo+'　速達 '+fast,w*.64,26,n,gold);text('撃退 '+kills,w*.836,26,n)
+if(near?.type===3&&near.z-z<21){box(mid-110,58,220,25,ink);text('局長ゾンビ　'+near.life+' / 22',mid,70,15,gold)}
+if(ttl>0){box(mid-110,cy-69,220,29,ink);text(notes,mid,cy-54,15,gold)}
+if(touch){
+let a=joy?.x??w*.15,b=joy?.y??h*.73,r=h*.115
+circle(a,b,r,'#fff3');circle(a+mx*r,b-my*r,r*.45,'#fff9')
+$('#special').textContent=power===5?'必殺！':power+'/5';$('#special').style.background=power===5?'#ec9132':'#14172ccc';$('#dash').textContent=evade>0?evade.toFixed(1):'回避'
+}else text('Shift 回避　E 必殺 '+power+'/5',134,h-24,16)
+}
+function envelope(a,b,k,r){g.save();g.translate(a,b);g.rotate(r);box(-k/2,-k/4,k,k/2,'#ffedce');quad([-k/2,-k/4],[0,k*.1],[k/2,-k/4],[0,-k*.25],'#d4ad92');box(-k*.055,0,k*.11,k*.065,'#c33229');g.restore()}
+function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(mode==='play')step(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
