@@ -28,9 +28,11 @@ section{display:flex;align-items:center;gap:12px;padding:5px 14px;background:#08
 output{color:#b2ff64;width:44px;font-variant-numeric:tabular-nums}
 #reset{font-size:14px;padding:7px 10px;background:#30465b;color:white;box-shadow:none}
 @media(max-height:370px){main small{display:none}main h1{font-size:12vh}main p{margin:9px 0 4px;font-size:14px}section{margin-bottom:9px;padding-block:1px}}
+nav{display:flex;gap:12px}nav button{padding:10px 20px;font-size:17px}#city{background:#ffcf72;box-shadow:0 5px #b65b2a}
+@media(max-height:320px){main small{display:none}main h1{font-size:28px}main p{margin:5px}nav button,#start{padding:6px 14px}} 
 </style>
 <canvas></canvas><button id="fire" hidden>投げる</button><button hidden id="pause">Ⅱ</button>
-<main><small>MAIL RUSH　/　60 SEC</small><h1>全通区分</h1><b>残業確定</b><p></p><section><label for="gain">エイム移動距離</label><input id="gain" type="range" min="5" max="30" step="1" value="10"><output for="gain">1.0倍</output><button id="reset">標準</button></section><button id="start">▶　勤務開始</button></main>
+<main><small>MAIL RUSH　/　60 SEC</small><h1>全通区分</h1><b>残業確定</b><p></p><section><label for="gain">エイム移動距離</label><input id="gain" type="range" min="5" max="30" step="1" value="10"><output for="gain">1.0倍</output><button id="reset">標準</button></section><nav><button id="start">▶　勤務開始</button><button id="city">2面を練習</button></nav></main>
 <div id="rotate"><i></i><strong>スマホを横向きにしてください</strong><span>左手で狙って、右手で投げる</span></div>
 <script>
 const $=q=>document.querySelector(q),c=$('canvas'),g=c.getContext('2d'),panel=$('main'),fire=$('#fire'),pause=$('#pause'),start=$('#start'),touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
@@ -53,6 +55,8 @@ $('p').innerHTML='緑のマスに照準を合わせよう<br>'+(touch?'左手で
 function resize(){W=innerWidth;H=innerHeight;let d=Math.min(devicePixelRatio,2);c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);u=W>H?Math.min((H-116)/3.5,H/4.65,W/10.4):Math.min(H/5.3,Math.max(W/10,H/10));u=Math.max(20,u);if(run&&touch&&H>=W)stop(true)}
 onresize=resize;resize()
 function sound(f){if(!audio)return;let o=audio.createOscillator(),a=audio.createGain();o.frequency.value=f;o.connect(a);a.connect(audio.destination);a.gain.value=.08;a.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);o.start();o.stop(audio.currentTime+.16)}
+const city=$('#city')
+city.onclick=()=>location.href='city.html'
 start.onclick=()=>{
 try{audio??=new AudioContext();audio.resume()}catch{}
 if(!hold){X=Y=score=hits=total=combo=best=fade=0;left=60;shot=-1;t=11;stack=Array(40).fill(0)}
@@ -64,6 +68,8 @@ run=false;hold=p;drag=null;document.exitPointerLock?.();panel.hidden=false;pause
 $('h1').textContent=p?'休憩中':hits>=30?'定時退社':'残業確定'
 $('b').textContent=score+' 点'
 $('p').innerHTML='成功 '+hits+' 通　ミス '+(total-hits)+' 通<br>正確率 '+Math.round(100*hits/(total||1))+'%　最大 '+best+' コンボ'
+city.hidden=p
+if(!p){city.textContent='2面へ進む ▶';city.onclick=()=>location.href='city.html?hits='+hits+'&best='+best+'&miss='+(total-hits)}
 start.textContent=p?'▶　再開':'もう一度挑戦'
 }
 pause.onclick=()=>stop(true)
@@ -134,3 +140,4 @@ if(fade>0){g.shadowBlur=5;g.shadowColor='black';label(msg,x,y-42,21,combo?'#acff
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script></html>
+
