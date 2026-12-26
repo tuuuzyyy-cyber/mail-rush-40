@@ -13,7 +13,7 @@ small{letter-spacing:.2em;color:#ffca75}h1{margin:1vh 0;font-size:min(11vh,7vw);
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),menu=$('main'),ui=$('#ui'),go=$('#go'),touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 $('#mobile').hidden=!touch
 let sensitivity=1
-try{sensitivity=Number(localStorage.getItem('mail.aim'))||1}catch{}
+try{const saved=Number(localStorage.getItem('mail.aim'));if(Number.isInteger(saved)&&saved>=5&&saved<=30)sensitivity=saved/10}catch{}
 const params=new URLSearchParams(location.search),num=k=>Math.max(0,Math.min(150,Math.floor(+params.get(k)||0))),practice=!params.has('hits'),supply=practice?32:Math.max(12,num('hits')),bonus=practice?5:Math.min(20,num('best')),extra=practice?0:Math.min(4,Math.floor(num('miss')/3))
 let w,h,F,horizon,sky,mode='intro',x,z,yaw,pitch,hp,ammo,fast,kills,power,inv,evade,cool,clock,flash,hit,notes,ttl,post,foes,letters,damage,keys,joy,look,mx,my,firing,ac,last=0
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
