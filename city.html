@@ -17,18 +17,34 @@ try{const saved=Number(localStorage.getItem('mail.aim'));if(Number.isInteger(sav
 const params=new URLSearchParams(location.search),num=k=>Math.max(0,Math.min(150,Math.floor(+params.get(k)||0))),practice=!params.has('hits'),supply=practice?32:Math.max(12,num('hits')),bonus=practice?5:Math.min(20,num('best')),extra=practice?0:Math.min(4,Math.floor(num('miss')/3))
 let w,h,F,horizon,sky,mode='intro',x,z,yaw,pitch,hp,ammo,fast,kills,power,inv,evade,cool,clock,flash,hit,notes,ttl,post,foes,letters,damage,keys,joy,look,mx,my,firing,ac,last=0
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-// Keep the horizontal field of view when mobile browser bars change height.
-const focalByOrientation = new Map()
+// Use one horizontal field of view per orientation throughout the round.
+const viewRatios=new Map(),vp=window.visualViewport
+let ox=0,oy=0,zoom=1
 function size(){
- w=innerWidth;h=innerHeight
- const orientation=w>=h?'landscape':'portrait'
- const previous=focalByOrientation.get(orientation)
- if(!previous || previous.width!==w){
-  focalByOrientation.set(orientation,{width:w,focal:Math.min(w*.69,h*1.18)})
+ const scale=vp?.scale||1
+ const width=Math.round((vp?.width||innerWidth)*scale)
+ const height=Math.round((vp?.height||innerHeight)*scale)
+ if(!width||!height)return
+ const left=vp?.offsetLeft||0,top=vp?.offsetTop||0
+ if(width===w&&height===h&&ox===left&&oy===top&&zoom===scale)return
+ const changed=w!==width||h!==height
+ w=width;h=height;ox=left;oy=top;zoom=scale
+ for(const el of [c,ui,menu]){
+  el.style.width=w+'px';el.style.height=h+'px'
+  el.style.transformOrigin='0 0'
+  el.style.transform='translate('+ox+'px,'+oy+'px) scale('+1/zoom+')'
  }
- F=focalByOrientation.get(orientation).focal
+ if(look)look.rebase=true
+ if(joy){joy.rebase=true;mx=my=0}
+ if(!changed)return
+ const orientation=w>=h?'landscape':'portrait'
+ if(!viewRatios.has(orientation))viewRatios.set(orientation,Math.min(.69,h*1.18/w))
+ F=w*viewRatios.get(orientation)
  let d=Math.min(1.6,devicePixelRatio);c.width=w*d;c.height=h*d;g.setTransform(d,0,0,d,0,0);sky=g.createLinearGradient(0,-.8*h,0,0);['#211e49','#814872','#ec7865','#ffc171'].forEach((v,i)=>sky.addColorStop(i/3,v));if(w<h&&mode==='play')pauseGame()}
-onresize=size;size()
+onresize=size
+vp?.addEventListener('resize',size)
+vp?.addEventListener('scroll',size)
+size()
 function reset(){
 x=z=yaw=pitch=kills=power=inv=evade=cool=clock=flash=hit=ttl=post=damage=0;hp=100;ammo=supply;fast=bonus;letters=[];foes=[]
 function enemy(a,b,type){let life=[2,1,5,22][type];foes.push({x:a,z:b,type,life,max:life,k:[1,.87,1.35,1.82][type],hurt:0,wait:0,phase:b})}
@@ -58,17 +74,17 @@ function trigger(e){e.currentTarget.setPointerCapture(e.pointerId);firing=true;s
 $('#shoot').onpointerdown=trigger;$('#shoot').onlostpointercapture=()=>firing=false
 onkeydown=e=>{if(mode!=='play')return;keys[e.code]=1;if(e.repeat)return;if(e.key==='Shift')evadeNow();if(e.code==='KeyE')burst();if(e.code==='KeyP')pauseGame()}
 onkeyup=e=>delete keys[e.code]
-function stick(e){let a=e.clientX-joy.x,b=e.clientY-joy.y,r=Math.max(Math.hypot(a,b),h*.115);mx=a/r;my=-b/r}
-c.onpointerdown=e=>{if(mode!=='play')return;if(e.pointerType==='mouse')return trigger(e)
+function stick(e){if(joy.rebase){joy={id:e.pointerId,x:(e.clientX-ox)*zoom,y:(e.clientY-oy)*zoom};return}let a=((e.clientX-ox)*zoom)-joy.x,b=((e.clientY-oy)*zoom)-joy.y,r=Math.max(Math.hypot(a,b),h*.115);mx=a/r;my=-b/r}
+c.onpointerdown=e=>{if(mode!=='play')return;if(e.pointerType==='mouse'){if(!document.pointerLockElement)trigger(e);else{firing=true;shoot()}return}
 c.setPointerCapture(e.pointerId)
-if(e.clientX<w*.39&&!joy)joy={id:e.pointerId,x:e.clientX,y:e.clientY}
-else look={id:e.pointerId,x:e.clientX,y:e.clientY}}
+if(((e.clientX-ox)*zoom)<w*.39&&!joy)joy={id:e.pointerId,x:((e.clientX-ox)*zoom),y:((e.clientY-oy)*zoom)}
+else if(!look)look={id:e.pointerId,x:((e.clientX-ox)*zoom),y:((e.clientY-oy)*zoom)}}
 c.onpointermove=e=>{if(mode!=='play')return
 if(e.pointerId===joy?.id)return stick(e)
-let a=e.movementX,b=e.movementY
-if(e.pointerType!=='mouse'){if(e.pointerId!==look?.id)return;a=e.clientX-look.x;b=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY}
+if(e.pointerType==='mouse'&&(joy||look))return;let a=e.movementX,b=e.movementY
+if(e.pointerType!=='mouse'){if(e.pointerId!==look?.id)return;if(look.rebase){look={id:e.pointerId,x:(e.clientX-ox)*zoom,y:(e.clientY-oy)*zoom};return}a=((e.clientX-ox)*zoom)-look.x;b=((e.clientY-oy)*zoom)-look.y;look.x=((e.clientX-ox)*zoom);look.y=((e.clientY-oy)*zoom)}
 yaw=clamp(yaw+a*sensitivity/F,-.85,.85);pitch=clamp(pitch+b*sensitivity/F,-.6,.6)}
-c.onlostpointercapture=e=>{if(e.pointerId===joy?.id){joy=null;mx=my=0}else if(e.pointerId===look?.id)look=null;else firing=false}
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(e.pointerId===joy?.id){joy=null;mx=my=0}else if(e.pointerId===look?.id)look=null;else if(e.pointerType==='mouse')firing=false}
 function strike(e,v){e.life-=v;e.hurt=.13;hit=.14;if(e.life<=0){kills++;power=Math.min(5,power+1);tone(420,75);if(e.type===3)note('局長撃退！ 郵便局へ進め')}else tone(240,95)}
 function shoot(){if(cool>0||mode!=='play')return
 if(!ammo&&!fast){cool=.45;note('予備の手紙を準備中');return}
